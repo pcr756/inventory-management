@@ -55,7 +55,7 @@
         <!-- planBudget is null until a plan has loaded. Without this check, a failed first load
              would wrongly tell the user their budget is too low. -->
         <div v-if="items.length === 0" class="empty">
-          {{ planBudget === null ? t('common.noData') : t('restocking.empty') }}
+          {{ emptyMessage }}
         </div>
         <div v-else class="table-container">
           <table>
@@ -144,11 +144,16 @@ export default {
     // Incremented per request; only the latest request may update state
     let requestCounter = 0
 
-    // Slider max: full cost rounded up to the next 500. full_restock_cost does not
-    // depend on the budget, so it is captured once from the first response.
-    const sliderMax = computed(() => {
-      if (fullCost.value === null || fullCost.value <= 0) return FALLBACK_MAX
-      return Math.ceil(fullCost.value / 500) * 500
+    // Slider max: full cost rounded up to the next 500, set once from the first response.
+    // The full cost falls as orders are placed, but the max must not follow it: the browser
+    // would clamp the slider below the selected budget. For the same reason it never starts
+    // below the default budget.
+    const sliderMax = ref(FALLBACK_MAX)
+
+    const emptyMessage = computed(() => {
+      if (planBudget.value === null) return t('common.noData')
+      // Nothing left to order is different from a budget that is too low
+      return fullCost.value === 0 ? t('restocking.allCovered') : t('restocking.empty')
     })
 
     const orderLeadTime = computed(() =>
@@ -174,7 +179,10 @@ export default {
         orderTotal.value = data.total_cost
         remainingBudget.value = data.remaining_budget
         planBudget.value = requestedBudget
-        if (fullCost.value === null) fullCost.value = data.full_restock_cost
+        if (fullCost.value === null) {
+          sliderMax.value = Math.max(DEFAULT_BUDGET, Math.ceil(data.full_restock_cost / 500) * 500)
+        }
+        fullCost.value = data.full_restock_cost
         loadError.value = false
       } catch (err) {
         if (requestId !== requestCounter) return
@@ -208,6 +216,9 @@ export default {
       const payload = items.value.map(item => ({ sku: item.sku, quantity: item.recommended_quantity }))
       try {
         successOrder.value = await api.createRestockOrder(planBudget.value, payload)
+        // The plan on screen has now been ordered. Replace it before the button is enabled
+        // again, so it can't be ordered twice. If this fails, loadError blocks submitting.
+        await loadRecommendations(budget.value)
       } catch (err) {
         orderError.value = true
         console.error('Failed to place restock order:', err)
@@ -248,6 +259,7 @@ export default {
       remainingBudget,
       fullCost,
       sliderMax,
+      emptyMessage,
       orderLeadTime,
       initialLoading,
       loadError,

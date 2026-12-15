@@ -201,7 +201,7 @@
       <tr><td><code>/api/dashboard/summary</code></td><td>Inventory value, low stock, pending orders, backlog, and order value</td><td>warehouse, category, status, month</td></tr>
       <tr><td><code>/api/demand</code></td><td>Demand forecasts</td><td>None</td></tr>
       <tr><td><code>/api/backlog</code></td><td>Backlog items, each flagged if it has a purchase order</td><td>None</td></tr>
-      <tr><td><code>/api/restocking/recommendations</code></td><td>Items to restock, highest demand growth first</td><td>budget (required)</td></tr>
+      <tr><td><code>/api/restocking/recommendations</code></td><td>Items to restock, highest demand growth first, allowing for stock on hand and submitted orders</td><td>budget (required)</td></tr>
       <tr><td><code>/api/restocking/orders</code></td><td>Submitted restocking orders; POST submits a new one</td><td>None</td></tr>
       <tr><td><code>/api/spending/{summary, monthly, categories, transactions}</code></td><td>Four separate spending endpoints</td><td>None</td></tr>
       <tr><td><code>/api/reports/{quarterly, monthly-trends}</code></td><td>Two reports calculated from all orders</td><td>None</td></tr>

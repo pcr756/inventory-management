@@ -1,4 +1,5 @@
 from datetime import datetime, timedelta
+from threading import Lock
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from typing import List, Optional
@@ -171,10 +172,28 @@ class RestockOrder(BaseModel):
 # Deliberately separate from `orders`: those are customer sales, so mixing in our own
 # purchases would inflate dashboard revenue and the reports.
 restock_orders: List[dict] = []
+# FastAPI runs sync endpoints in a thread pool, so numbering an order and storing it must
+# happen as one step, or two simultaneous submissions could get the same number.
+restock_orders_lock = Lock()
 
 def to_cents(amount: float) -> int:
     """Convert dollars to whole cents so budget maths is exact (floats can drop a unit)"""
     return round(amount * 100)
+
+def get_needed_quantity(forecast: dict) -> int:
+    """Units still to order for a forecast, after stock on hand and earlier restocking orders"""
+    sku = forecast["item_sku"]
+    on_hand = sum(i["quantity_on_hand"] for i in inventory_items if i["sku"] == sku)
+    on_order = sum(
+        item["quantity"] for order in restock_orders for item in order["items"] if item["sku"] == sku
+    )
+    # We restock for demand growth, assuming current demand is already supplied. Stock only
+    # reduces that when it leaves a smaller gap to the full forecast, so compare it with the
+    # forecast rather than subtracting it from the growth. Most forecast SKUs have no
+    # inventory record: their stock counts as 0 and the growth applies unchanged.
+    growth = forecast["forecasted_demand"] - forecast["current_demand"]
+    uncovered = forecast["forecasted_demand"] - on_hand
+    return max(0, min(growth, uncovered) - on_order)
 
 def build_restock_plan(budget: float) -> dict:
     """Spend the budget on items with rising demand, highest percentage growth first"""
@@ -190,7 +209,7 @@ def build_restock_plan(budget: float) -> dict:
     full_cost = 0
     items = []
     for forecast in sorted(candidates, key=growth, reverse=True):
-        needed = forecast["forecasted_demand"] - forecast["current_demand"]
+        needed = get_needed_quantity(forecast)
         unit_cost = to_cents(forecast["unit_cost"])
         full_cost += needed * unit_cost
 
@@ -318,10 +337,7 @@ def create_restock_order(request: CreateRestockOrderRequest):
     # The order is complete only when its slowest item arrives
     lead_time_days = max(item["lead_time_days"] for item in items)
     order_date = datetime.now().replace(microsecond=0)
-    sequence = len(restock_orders) + 1
     order = {
-        "id": f"restock-{sequence}",
-        "order_number": f"RST-{order_date.year}-{sequence:04d}",
         "items": items,
         "status": "Submitted",
         "order_date": order_date.isoformat(),
@@ -329,7 +345,11 @@ def create_restock_order(request: CreateRestockOrderRequest):
         "lead_time_days": lead_time_days,
         "total_value": total / 100
     }
-    restock_orders.append(order)
+    with restock_orders_lock:
+        sequence = len(restock_orders) + 1
+        order["id"] = f"restock-{sequence}"
+        order["order_number"] = f"RST-{order_date.year}-{sequence:04d}"
+        restock_orders.append(order)
     return order
 
 @app.get("/api/dashboard/summary")
