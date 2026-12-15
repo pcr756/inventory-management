@@ -6,6 +6,7 @@ export default {
     orders: 'Orders',
     finance: 'Finance',
     demandForecast: 'Demand Forecast',
+    restocking: 'Restocking',
     companyName: 'Catalyst Components',
     subtitle: 'Inventory Management System'
   },
@@ -112,7 +113,12 @@ export default {
     onTimeDelivery: 'On-Time Delivery',
     itemsCount: '{count} items',
     quantity: 'Qty',
+    submittedOrders: 'Submitted Orders',
+    submittedEmpty: 'No restocking orders yet. Orders placed in the Restocking tab appear here.',
+    submittedError: 'Failed to load submitted orders',
+    leadTimeDays: '{count} days',
     table: {
+      leadTime: 'Lead Time',
       orderNumber: 'Order Number',
       orderId: 'Order ID',
       orderDate: 'Order Date',
@@ -188,6 +194,38 @@ export default {
     }
   },
 
+  // Restocking
+  restocking: {
+    title: 'Restocking',
+    description: 'Set a budget and get restocking recommendations based on the demand forecast',
+    budget: 'Available Budget',
+    fullCost: 'Cost to restock everything: {amount}',
+    orderTotal: 'Order Total',
+    remaining: 'Remaining Budget',
+    leadTime: 'Delivery Lead Time',
+    days: '{count} days',
+    recommendations: 'Recommended Items',
+    rankingNote: 'Items with the highest demand growth are funded first. Stock on hand and items already ordered are taken into account.',
+    empty: 'This budget is too low to restock any items. Increase it to see recommendations.',
+    allCovered: 'Nothing to restock. Stock and submitted orders already cover the forecast growth.',
+    partial: '{count} of {needed} needed',
+    placeOrder: 'Place Order',
+    placing: 'Placing order...',
+    success: 'Order {number} submitted. Expected delivery: {date}.',
+    viewOrders: 'View in Orders',
+    loadError: 'Failed to load recommendations',
+    orderError: 'Failed to place the order. Please try again.',
+    table: {
+      sku: 'SKU',
+      itemName: 'Item Name',
+      growth: 'Demand Growth',
+      quantity: 'Order Quantity',
+      unitCost: 'Unit Cost',
+      lineTotal: 'Total',
+      leadTime: 'Lead Time'
+    }
+  },
+
   // Filters
   filters: {
     timePeriod: 'Time Period',
@@ -200,6 +238,7 @@ export default {
 
   // Statuses
   status: {
+    submitted: 'Submitted',
     delivered: 'Delivered',
     shipped: 'Shipped',
     processing: 'Processing',
